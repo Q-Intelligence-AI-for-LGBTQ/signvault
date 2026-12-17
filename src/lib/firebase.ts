@@ -1,10 +1,17 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
 
+const firebaseConfig = {
+  apiKey: 'AIzaSyBWV7EmnZXi-ZaNaJzsBV-QhiwtZPATPec',
+  authDomain: 'signvault-3933b.firebaseapp.com',
+  projectId: 'signvault-3933b',
+  storageBucket: 'signvault-3933b.firebasestorage.app',
+  messagingSenderId: '1019223872638',
+  appId: '1:1019223872638:web:f87a594aa051bb9b29b42f',
+};
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = getFirestore(app);
 export const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
