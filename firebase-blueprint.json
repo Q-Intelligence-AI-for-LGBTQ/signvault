@@ -1,0 +1,528 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated SignVault workspace user profile.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "updatedAt"]
+    },
+    "Envelope": {
+      "title": "Envelope",
+      "description": "A document signing envelope containing metadata, cryptographic SHA-256 hashes, and workflow state.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "sent", "partially_signed", "completed", "voided"]
+        },
+        "pageCount": {
+          "type": "number"
+        },
+        "sourceSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "signedContentSha256": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "finalSealedSha256": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "recipientEmails": {
+          "type": "array",
+          "description": "Bounded list (max 10) of recipient emails for secure envelope queries."
+        },
+        "sequentialSigning": {
+          "type": "boolean"
+        },
+        "totalChunksSource": {
+          "type": "number"
+        },
+        "totalChunksSealed": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "ownerName",
+        "ownerEmail",
+        "title",
+        "message",
+        "status",
+        "pageCount",
+        "sourceSha256",
+        "signedContentSha256",
+        "finalSealedSha256",
+        "recipientEmails",
+        "sequentialSigning",
+        "totalChunksSource",
+        "totalChunksSealed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Recipient": {
+      "title": "Recipient",
+      "description": "A designated signer assigned to an envelope with verification and IP metadata.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "order": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "viewed", "signed", "declined"]
+        },
+        "tokenId": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "signedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "signedByEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "signerIp": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "userAgent": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "viewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "signedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email",
+        "color",
+        "order",
+        "status",
+        "tokenId",
+        "signedByUid",
+        "signedByEmail",
+        "emailVerified",
+        "signerIp",
+        "userAgent"
+      ]
+    },
+    "Field": {
+      "title": "Field",
+      "description": "A draggable custom field placed on a specific PDF page coordinate.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["signature", "initials", "date", "name", "text", "checkbox"]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "pageIndex": {
+          "type": "number"
+        },
+        "xPct": {
+          "type": "number"
+        },
+        "yPct": {
+          "type": "number"
+        },
+        "widthPct": {
+          "type": "number"
+        },
+        "heightPct": {
+          "type": "number"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "signatureDataUrl": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "completedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "recipientId",
+        "type",
+        "label",
+        "pageIndex",
+        "xPct",
+        "yPct",
+        "widthPct",
+        "heightPct",
+        "required",
+        "value",
+        "signatureDataUrl",
+        "completedByUid"
+      ]
+    },
+    "PdfChunk": {
+      "title": "PdfChunk",
+      "description": "Bounded base64 slice of source or sealed PDF binary stored under an envelope.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["source", "sealed"]
+        },
+        "index": {
+          "type": "number"
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 700000
+        }
+      },
+      "required": ["id", "kind", "index", "data"]
+    },
+    "AuditEvent": {
+      "title": "AuditEvent",
+      "description": "Immutable chronological audit event capturing actor identity, IP address, email verification, and timestamp.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "enum": ["created", "sent", "viewed", "signed", "sealed", "voided"]
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "actorEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "ipAddress": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "userAgent": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "action",
+        "actorName",
+        "actorEmail",
+        "actorUid",
+        "emailVerified",
+        "ipAddress",
+        "userAgent",
+        "details",
+        "createdAt"
+      ]
+    },
+    "SigningLink": {
+      "title": "SigningLink",
+      "description": "Secret token lookup record mapping a shareable signing URL token to an envelope and recipient.",
+      "type": "object",
+      "properties": {
+        "tokenId": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "envelopeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "recipientName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "tokenId",
+        "envelopeId",
+        "recipientId",
+        "recipientEmail",
+        "recipientName",
+        "ownerId",
+        "createdAt"
+      ]
+    },
+    "VerificationEntry": {
+      "title": "VerificationEntry",
+      "description": "Publicly verifiable cryptographic proof keyed by the final sealed PDF SHA-256 digest.",
+      "type": "object",
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "envelopeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "sourceSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "signedContentSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "signerCount": {
+          "type": "number"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sealedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sha256",
+        "envelopeId",
+        "title",
+        "sourceSha256",
+        "signedContentSha256",
+        "signerCount",
+        "ownerId",
+        "sealedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile isolated to the owning user."
+    },
+    "/envelopes/{envelopeId}": {
+      "schema": { "$ref": "#/entities/Envelope" },
+      "description": "Document signing envelopes owned by senders and accessible to listed recipients."
+    },
+    "/envelopes/{envelopeId}/recipients/{recipientId}": {
+      "schema": { "$ref": "#/entities/Recipient" },
+      "description": "Recipients assigned to a signing envelope."
+    },
+    "/envelopes/{envelopeId}/fields/{fieldId}": {
+      "schema": { "$ref": "#/entities/Field" },
+      "description": "Placed signature, initials, date, text, and checkbox fields on PDF pages."
+    },
+    "/envelopes/{envelopeId}/pdfChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/PdfChunk" },
+      "description": "Base64 chunks of the source and final sealed PDF files."
+    },
+    "/envelopes/{envelopeId}/auditEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AuditEvent" },
+      "description": "Append-only audit trail events for an envelope."
+    },
+    "/signingLinks/{tokenId}": {
+      "schema": { "$ref": "#/entities/SigningLink" },
+      "description": "Get-only token lookup for shareable signing links."
+    },
+    "/verificationLedger/{sha256}": {
+      "schema": { "$ref": "#/entities/VerificationEntry" },
+      "description": "Immutable SHA-256 verification ledger entries for sealed PDFs."
+    }
+  }
+}

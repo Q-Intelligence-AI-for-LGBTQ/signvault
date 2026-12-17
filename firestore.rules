@@ -1,0 +1,465 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSha256(val) {
+      return val is string && val.size() == 64 && val.matches('^[a-f0-9]{64}$');
+    }
+
+    function isOptionalSha256(val) {
+      return val is string && (val.size() == 0 || (val.size() == 64 && val.matches('^[a-f0-9]{64}$')));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function envelopeDoc(envelopeId) {
+      return get(/databases/$(database)/documents/envelopes/$(envelopeId)).data;
+    }
+
+    function isEnvelopeOwnerData(envData) {
+      return isEmailVerified() && envData.ownerId == request.auth.uid;
+    }
+
+    function isEnvelopeRecipientData(envData) {
+      return isEmailVerified()
+        && request.auth.token.email is string
+        && (request.auth.token.email in envData.recipientEmails);
+    }
+
+    function isParentParticipant(envelopeId) {
+      return isEnvelopeOwnerData(envelopeDoc(envelopeId))
+        || isEnvelopeRecipientData(envelopeDoc(envelopeId));
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEnvelope(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'ownerName', 'ownerEmail', 'title', 'message',
+          'status', 'pageCount', 'sourceSha256', 'signedContentSha256',
+          'finalSealedSha256', 'recipientEmails', 'sequentialSigning',
+          'totalChunksSource', 'totalChunksSealed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'ownerName', 'ownerEmail', 'title', 'message',
+          'status', 'pageCount', 'sourceSha256', 'signedContentSha256',
+          'finalSealedSha256', 'recipientEmails', 'sequentialSigning',
+          'totalChunksSource', 'totalChunksSealed', 'createdAt', 'updatedAt', 'completedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 120
+        && data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 200
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.message is string && data.message.size() <= 1000
+        && data.status in ['draft', 'sent', 'partially_signed', 'completed', 'voided']
+        && data.pageCount is number && data.pageCount >= 1 && data.pageCount <= 200
+        && isValidSha256(data.sourceSha256)
+        && isOptionalSha256(data.signedContentSha256)
+        && isOptionalSha256(data.finalSealedSha256)
+        && data.recipientEmails is list
+        && data.recipientEmails.size() <= 10
+        && (data.recipientEmails.size() == 0 || (data.recipientEmails[0] is string && data.recipientEmails[0].size() <= 200))
+        && data.sequentialSigning is bool
+        && data.totalChunksSource is number && data.totalChunksSource >= 1 && data.totalChunksSource <= 50
+        && data.totalChunksSealed is number && data.totalChunksSealed >= 0 && data.totalChunksSealed <= 50
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('completedAt' in data) || data.completedAt == null || data.completedAt is timestamp);
+    }
+
+    function isValidRecipient(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'email', 'color', 'order', 'status', 'tokenId',
+          'signedByUid', 'signedByEmail', 'emailVerified', 'signerIp', 'userAgent'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'email', 'color', 'order', 'status', 'tokenId',
+          'signedByUid', 'signedByEmail', 'emailVerified', 'signerIp', 'userAgent',
+          'viewedAt', 'signedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.color is string && data.color.size() >= 4 && data.color.size() <= 20
+        && data.order is number && data.order >= 1 && data.order <= 20
+        && data.status in ['pending', 'viewed', 'signed', 'declined']
+        && isValidId(data.tokenId) && data.tokenId.size() >= 16
+        && data.signedByUid is string && data.signedByUid.size() <= 128
+        && data.signedByEmail is string && data.signedByEmail.size() <= 200
+        && data.emailVerified is bool
+        && data.signerIp is string && data.signerIp.size() <= 100
+        && data.userAgent is string && data.userAgent.size() <= 400
+        && (!('viewedAt' in data) || data.viewedAt == null || data.viewedAt is timestamp)
+        && (!('signedAt' in data) || data.signedAt == null || data.signedAt is timestamp);
+    }
+
+    function isValidField(data) {
+      return data.keys().hasAll([
+          'id', 'recipientId', 'type', 'label', 'pageIndex',
+          'xPct', 'yPct', 'widthPct', 'heightPct', 'required',
+          'value', 'signatureDataUrl', 'completedByUid'
+        ])
+        && data.keys().hasOnly([
+          'id', 'recipientId', 'type', 'label', 'pageIndex',
+          'xPct', 'yPct', 'widthPct', 'heightPct', 'required',
+          'value', 'signatureDataUrl', 'completedByUid', 'completedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.recipientId)
+        && data.type in ['signature', 'initials', 'date', 'name', 'text', 'checkbox']
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 100
+        && data.pageIndex is number && data.pageIndex >= 0 && data.pageIndex <= 200
+        && data.xPct is number && data.xPct >= 0 && data.xPct <= 100
+        && data.yPct is number && data.yPct >= 0 && data.yPct <= 100
+        && data.widthPct is number && data.widthPct > 0 && data.widthPct <= 100
+        && data.heightPct is number && data.heightPct > 0 && data.heightPct <= 100
+        && data.required is bool
+        && data.value is string && data.value.size() <= 500
+        && data.signatureDataUrl is string && data.signatureDataUrl.size() <= 200000
+        && data.completedByUid is string && data.completedByUid.size() <= 128
+        && (!('completedAt' in data) || data.completedAt == null || data.completedAt is timestamp);
+    }
+
+    function isValidPdfChunk(data) {
+      return data.keys().hasAll(['id', 'kind', 'index', 'data'])
+        && data.keys().hasOnly(['id', 'kind', 'index', 'data'])
+        && isValidId(data.id)
+        && data.kind in ['source', 'sealed']
+        && data.index is number && data.index >= 0 && data.index <= 50
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 700000;
+    }
+
+    function isValidAuditEvent(data) {
+      return data.keys().hasAll([
+          'id', 'action', 'actorName', 'actorEmail', 'actorUid',
+          'emailVerified', 'ipAddress', 'userAgent', 'details', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'action', 'actorName', 'actorEmail', 'actorUid',
+          'emailVerified', 'ipAddress', 'userAgent', 'details', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.action in ['created', 'sent', 'viewed', 'signed', 'sealed', 'voided']
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && data.actorEmail is string && data.actorEmail.size() <= 200
+        && isValidId(data.actorUid)
+        && data.actorUid == request.auth.uid
+        && data.emailVerified is bool
+        && data.ipAddress is string && data.ipAddress.size() <= 100
+        && data.userAgent is string && data.userAgent.size() <= 400
+        && data.details is string && data.details.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSigningLink(data) {
+      return data.keys().hasAll([
+          'tokenId', 'envelopeId', 'recipientId',
+          'recipientEmail', 'recipientName', 'ownerId', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'tokenId', 'envelopeId', 'recipientId',
+          'recipientEmail', 'recipientName', 'ownerId', 'createdAt'
+        ])
+        && isValidId(data.tokenId) && data.tokenId.size() >= 16
+        && isValidId(data.envelopeId)
+        && isValidId(data.recipientId)
+        && data.recipientEmail is string && data.recipientEmail.size() >= 3 && data.recipientEmail.size() <= 200
+        && data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 120
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVerificationEntry(data) {
+      return data.keys().hasAll([
+          'sha256', 'envelopeId', 'title', 'sourceSha256',
+          'signedContentSha256', 'signerCount', 'ownerId', 'sealedAt'
+        ])
+        && data.keys().hasOnly([
+          'sha256', 'envelopeId', 'title', 'sourceSha256',
+          'signedContentSha256', 'signerCount', 'ownerId', 'sealedAt'
+        ])
+        && isValidSha256(data.sha256)
+        && isValidId(data.envelopeId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && isValidSha256(data.sourceSha256)
+        && isValidSha256(data.signedContentSha256)
+        && data.signerCount is number && data.signerCount >= 1 && data.signerCount <= 20
+        && isValidId(data.ownerId)
+        && data.sealedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow list: if false;
+      allow get: if isEmailVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow create: if isEmailVerified() && isValidId(userId) && request.auth.uid == userId
+        && isValidUser(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() && isValidId(userId) && request.auth.uid == userId
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /envelopes/{envelopeId} {
+      allow list: if isEmailVerified()
+        && (resource.data.ownerId == request.auth.uid
+            || (request.auth.token.email is string && request.auth.token.email in resource.data.recipientEmails));
+
+      allow get: if isValidId(envelopeId)
+        && (isEnvelopeOwnerData(existing()) || isEnvelopeRecipientData(existing()));
+
+      allow create: if isEmailVerified()
+        && isValidId(envelopeId)
+        && isValidEnvelope(incoming())
+        && incoming().id == envelopeId
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'draft'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified()
+        && isValidId(envelopeId)
+        && isValidEnvelope(incoming())
+        && existing().status != 'completed'
+        && existing().status != 'voided'
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1a: Envelope owner replaces draft PDF or edits draft
+          (isEnvelopeOwnerData(existing())
+            && existing().status == 'draft'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'message', 'status', 'pageCount', 'sourceSha256',
+              'totalChunksSource', 'recipientEmails', 'sequentialSigning', 'updatedAt'
+            ]))
+          ||
+          // Action 1b: Envelope owner sends, voids, or seals
+          (isEnvelopeOwnerData(existing())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'message', 'status', 'recipientEmails', 'sequentialSigning',
+              'signedContentSha256', 'finalSealedSha256', 'totalChunksSealed',
+              'completedAt', 'updatedAt'
+            ]))
+          ||
+          // Action 2: Listed recipient progresses signing or seals completed PDF
+          (isEnvelopeRecipientData(existing())
+            && existing().status in ['sent', 'partially_signed']
+            && incoming().status in ['partially_signed', 'completed']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'signedContentSha256', 'finalSealedSha256',
+              'totalChunksSealed', 'completedAt', 'updatedAt'
+            ]))
+        );
+
+      allow delete: if isEmailVerified()
+        && isValidId(envelopeId)
+        && existing().ownerId == request.auth.uid
+        && existing().status == 'draft';
+
+      // Subcollection: Recipients
+      match /recipients/{recipientId} {
+        allow list: if isParentParticipant(envelopeId);
+        allow get: if isValidId(recipientId) && isParentParticipant(envelopeId);
+
+        allow create: if isValidId(recipientId)
+          && isEnvelopeOwnerData(envelopeDoc(envelopeId))
+          && envelopeDoc(envelopeId).status == 'draft'
+          && isValidRecipient(incoming())
+          && incoming().id == recipientId;
+
+        allow update: if isValidId(recipientId)
+          && isValidRecipient(incoming())
+          && incoming().id == existing().id
+          && incoming().tokenId == existing().tokenId
+          && (
+            // Draft edits by owner
+            (isEnvelopeOwnerData(envelopeDoc(envelopeId))
+              && envelopeDoc(envelopeId).status == 'draft'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'color', 'order']))
+            ||
+            // Active signing by assigned recipient or owner preview
+            (envelopeDoc(envelopeId).status in ['sent', 'partially_signed']
+              && existing().status != 'signed'
+              && (isEnvelopeOwnerData(envelopeDoc(envelopeId))
+                  || (isEnvelopeRecipientData(envelopeDoc(envelopeId))
+                      && request.auth.token.email == existing().email))
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'signedByUid', 'signedByEmail', 'emailVerified',
+                'signerIp', 'userAgent', 'viewedAt', 'signedAt'
+              ]))
+          );
+
+        allow delete: if isValidId(recipientId)
+          && isEnvelopeOwnerData(envelopeDoc(envelopeId))
+          && envelopeDoc(envelopeId).status == 'draft';
+      }
+
+      // Subcollection: Fields
+      match /fields/{fieldId} {
+        allow list: if isParentParticipant(envelopeId);
+        allow get: if isValidId(fieldId) && isParentParticipant(envelopeId);
+
+        allow create: if isValidId(fieldId)
+          && isEnvelopeOwnerData(envelopeDoc(envelopeId))
+          && envelopeDoc(envelopeId).status == 'draft'
+          && isValidField(incoming())
+          && incoming().id == fieldId;
+
+        allow update: if isValidId(fieldId)
+          && isValidField(incoming())
+          && incoming().id == existing().id
+          && (
+            // Draft layout changes by owner
+            (isEnvelopeOwnerData(envelopeDoc(envelopeId))
+              && envelopeDoc(envelopeId).status == 'draft'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'recipientId', 'type', 'label', 'pageIndex',
+                'xPct', 'yPct', 'widthPct', 'heightPct', 'required'
+              ]))
+            ||
+            // Completing field values during active signing
+            (envelopeDoc(envelopeId).status in ['sent', 'partially_signed']
+              && isParentParticipant(envelopeId)
+              && incoming().recipientId == existing().recipientId
+              && incoming().type == existing().type
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'value', 'signatureDataUrl', 'completedByUid', 'completedAt'
+              ]))
+          );
+
+        allow delete: if isValidId(fieldId)
+          && isEnvelopeOwnerData(envelopeDoc(envelopeId))
+          && envelopeDoc(envelopeId).status == 'draft';
+      }
+
+      // Subcollection: PDF Chunks
+      match /pdfChunks/{chunkId} {
+        allow list: if isParentParticipant(envelopeId);
+        allow get: if isValidId(chunkId) && isParentParticipant(envelopeId);
+
+        allow create: if isValidId(chunkId)
+          && isValidPdfChunk(incoming())
+          && incoming().id == chunkId
+          && (
+            (incoming().kind == 'source'
+              && isEnvelopeOwnerData(envelopeDoc(envelopeId))
+              && envelopeDoc(envelopeId).status == 'draft')
+            ||
+            (incoming().kind == 'sealed'
+              && isParentParticipant(envelopeId)
+              && envelopeDoc(envelopeId).status in ['sent', 'partially_signed'])
+          );
+
+        allow update: if false;
+        allow delete: if isValidId(chunkId)
+          && isEnvelopeOwnerData(envelopeDoc(envelopeId))
+          && envelopeDoc(envelopeId).status == 'draft';
+      }
+
+      // Subcollection: Audit Events (Append-Only)
+      match /auditEvents/{eventId} {
+        allow list: if isParentParticipant(envelopeId);
+        allow get: if isValidId(eventId) && isParentParticipant(envelopeId);
+
+        allow create: if isValidId(eventId)
+          && isParentParticipant(envelopeId)
+          && isValidAuditEvent(incoming())
+          && incoming().id == eventId
+          && incoming().createdAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Shareable Signing Link Token Lookup (Get-Only, No Enumeration)
+    // -------------------------------------------------------------------------
+    match /signingLinks/{tokenId} {
+      allow list: if false;
+      allow get: if isEmailVerified() && isValidId(tokenId) && tokenId.size() >= 16;
+
+      allow create: if isEmailVerified()
+        && isValidId(tokenId)
+        && isValidSigningLink(incoming())
+        && incoming().tokenId == tokenId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/envelopes/$(incoming().envelopeId));
+
+      allow update: if isEmailVerified()
+        && isValidId(tokenId)
+        && isValidSigningLink(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().tokenId == existing().tokenId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['recipientEmail', 'recipientName']);
+
+      allow delete: if isEmailVerified()
+        && isValidId(tokenId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // Public Cryptographic Verification Ledger (Keyed by 64-char SHA-256)
+    // -------------------------------------------------------------------------
+    match /verificationLedger/{sha256} {
+      allow list: if false;
+      allow get: if isValidSha256(sha256);
+
+      allow create: if isEmailVerified()
+        && isValidSha256(sha256)
+        && isValidVerificationEntry(incoming())
+        && incoming().sha256 == sha256
+        && incoming().sealedAt == request.time
+        && existsAfter(/databases/$(database)/documents/envelopes/$(incoming().envelopeId));
+
+      allow update, delete: if false;
+    }
+  }
+}

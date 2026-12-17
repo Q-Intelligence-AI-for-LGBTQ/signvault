@@ -1,0 +1,6 @@
+{
+  "name": "SignVault",
+  "description": "Electronic document signing and cryptographically verified PDF sealing platform with drag-and-drop field placement and audit certificates.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
