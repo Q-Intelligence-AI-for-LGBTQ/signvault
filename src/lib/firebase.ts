@@ -3,7 +3,9 @@ import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import { app } from '../firebase.js';
 
 const databaseId = import.meta.env.VITE_FIREBASE_DATABASE_ID;
-const microsoftTenantId = import.meta.env.VITE_FIREBASE_MICROSOFT_TENANT_ID?.trim();
+const microsoftTenantId =
+  import.meta.env.VITE_FIREBASE_MICROSOFT_TENANT_ID?.trim() ||
+  '51ca04ab-672a-4491-a110-0c69c41441fd';
 export const db = databaseId ? getFirestore(app, databaseId) : getFirestore(app);
 export const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
@@ -76,12 +78,6 @@ export async function signInWithGoogle() {
 }
 
 export async function signInWithMicrosoft() {
-  if (!microsoftTenantId) {
-    throw new Error(
-      'Microsoft sign-in requires VITE_FIREBASE_MICROSOFT_TENANT_ID. Set it to your Entra Directory (tenant) ID.',
-    );
-  }
-
   const microsoftProvider = new OAuthProvider('microsoft.com');
   microsoftProvider.setCustomParameters({ tenant: microsoftTenantId });
   return signInWithPopup(auth, microsoftProvider);
