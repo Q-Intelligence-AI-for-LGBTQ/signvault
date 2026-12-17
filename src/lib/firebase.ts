@@ -1,36 +1,7 @@
-import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { app } from '../firebase.js';
 
-const requiredFirebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-};
-
-const missingFirebaseConfig = Object.entries(requiredFirebaseConfig)
-  .filter(([, value]) => !value)
-  .map(([key]) => key);
-
-if (missingFirebaseConfig.length > 0) {
-  throw new Error(
-    `Missing Firebase configuration: ${missingFirebaseConfig.join(', ')}. ` +
-      'Set the VITE_FIREBASE_* values from your Firebase web app configuration.',
-  );
-}
-
-const firebaseConfig = {
-  ...requiredFirebaseConfig,
-  ...(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET && {
-    storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  }),
-  ...(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID && {
-    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  }),
-};
-
-const app = initializeApp(firebaseConfig);
 const databaseId = import.meta.env.VITE_FIREBASE_DATABASE_ID;
 export const db = databaseId ? getFirestore(app, databaseId) : getFirestore(app);
 export const auth = getAuth(app);

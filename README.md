@@ -15,7 +15,7 @@ View your app in AI Studio: https://ai.studio/apps/17d15b35-e996-4033-98f2-4c9b2
 
 1. Install dependencies:
    `npm install`
-2. Copy [.env.example](.env.example) to `.env.local` and set `GEMINI_API_KEY` and the `VITE_FIREBASE_*` values from your Firebase web app configuration.
+2. Copy [.env.example](.env.example) to `.env.local` and set `GEMINI_API_KEY`. The Firebase web app configuration is in [src/firebase.js](src/firebase.js); set `VITE_FIREBASE_DATABASE_ID` only when using a non-default Firestore database.
 3. In Firebase Console, enable Google under **Authentication → Sign-in method**, and add the app's host to **Authorized domains**.
 4. Run the app:
    `npm run dev`

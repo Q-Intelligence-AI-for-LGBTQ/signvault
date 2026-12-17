@@ -1,6 +1,4 @@
 import { initializeApp } from "firebase/app";
-import { getAnalytics } from "firebase/analytics";
-import { getFirestore } from "firebase/firestore"; // Added Firestore import
 
 const firebaseConfig = {
   apiKey: "AIzaSyBWV7EmnZXi-ZaNaJzsBV-QhiwtZPATPec",
@@ -12,9 +10,5 @@ const firebaseConfig = {
   measurementId: "G-DTSNTG9GBF"
 };
 
-// Initialize Firebase and export the instances
+// Initialize Firebase and export the app for shared service initialization.
 export const app = initializeApp(firebaseConfig);
-export const analytics = getAnalytics(app);
-
-// Initialize and export the (default) Firestore database
-export const db = getFirestore(app);
