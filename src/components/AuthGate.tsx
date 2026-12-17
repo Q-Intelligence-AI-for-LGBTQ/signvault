@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, FileCheck2, Lock, PenTool, ShieldCheck } from 'lucide-react';
-import { signInWithGoogle } from '../lib/firebase';
+import { signInWithGoogle, signInWithMicrosoft } from '../lib/firebase';
 import { VerifyPdfView } from './VerifyPdfView';
 
 interface AuthGateProps {
@@ -8,21 +8,23 @@ interface AuthGateProps {
 }
 
 export function AuthGate({ pendingSignToken }: AuthGateProps) {
-  const [signingIn, setSigningIn] = useState(false);
+  const [signingIn, setSigningIn] = useState<'google' | 'microsoft' | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [showVerifier, setShowVerifier] = useState(false);
 
-  async function handleGoogleSignIn() {
-    setSigningIn(true);
+  async function handleSignIn(provider: 'google' | 'microsoft') {
+    setSigningIn(provider);
     setErrorMsg('');
     try {
-      await signInWithGoogle();
+      await (provider === 'google' ? signInWithGoogle() : signInWithMicrosoft());
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : 'Unable to complete Google sign-in. Please try again.',
+        err instanceof Error
+          ? err.message
+          : `Unable to complete ${provider === 'google' ? 'Google' : 'Microsoft'} sign-in. Please try again.`,
       );
-      setSigningIn(false);
     }
+    setSigningIn(null);
   }
 
   return (
@@ -54,8 +56,8 @@ export function AuthGate({ pendingSignToken }: AuthGateProps) {
         </nav>
         <button
           type="button"
-          onClick={handleGoogleSignIn}
-          disabled={signingIn}
+          onClick={() => handleSignIn('google')}
+          disabled={signingIn !== null}
           className="px-4 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
         >
           {signingIn ? 'Signing in...' : 'Sign In'}
@@ -72,8 +74,8 @@ export function AuthGate({ pendingSignToken }: AuthGateProps) {
             <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
               {pendingSignToken && (
                 <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 text-xs text-blue-900">
-                  A signing link is ready for your review. Sign in with your verified Google account
-                  to access the document and record your audit-verified signature.
+                  A signing link is ready for your review. Sign in with your verified Google or
+                  Microsoft account to access the document and record your audit-verified signature.
                 </div>
               )}
 
@@ -90,11 +92,22 @@ export function AuthGate({ pendingSignToken }: AuthGateProps) {
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={handleGoogleSignIn}
-                  disabled={signingIn}
+                  onClick={() => handleSignIn('google')}
+                  disabled={signingIn !== null}
                   className="inline-flex items-center gap-2.5 px-5 py-3 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:bg-blue-400 rounded-lg transition-colors whitespace-nowrap shrink-0"
                 >
-                  {signingIn ? 'Connecting Google Account...' : 'Continue with Google'}
+                  {signingIn === 'google' ? 'Connecting Google Account...' : 'Continue with Google'}
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSignIn('microsoft')}
+                  disabled={signingIn !== null}
+                  className="inline-flex items-center gap-2.5 px-5 py-3 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:bg-slate-500 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                >
+                  {signingIn === 'microsoft'
+                    ? 'Connecting Microsoft Account...'
+                    : 'Continue with Microsoft'}
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <button

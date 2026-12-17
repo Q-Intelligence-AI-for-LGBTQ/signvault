@@ -1,8 +1,9 @@
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, OAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import { app } from '../firebase.js';
 
 const databaseId = import.meta.env.VITE_FIREBASE_DATABASE_ID;
+const microsoftTenantId = import.meta.env.VITE_FIREBASE_MICROSOFT_TENANT_ID?.trim();
 export const db = databaseId ? getFirestore(app, databaseId) : getFirestore(app);
 export const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
@@ -72,6 +73,18 @@ export async function testConnection(): Promise<void> {
 
 export async function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider);
+}
+
+export async function signInWithMicrosoft() {
+  if (!microsoftTenantId) {
+    throw new Error(
+      'Microsoft sign-in requires VITE_FIREBASE_MICROSOFT_TENANT_ID. Set it to your Entra Directory (tenant) ID.',
+    );
+  }
+
+  const microsoftProvider = new OAuthProvider('microsoft.com');
+  microsoftProvider.setCustomParameters({ tenant: microsoftTenantId });
+  return signInWithPopup(auth, microsoftProvider);
 }
 
 export async function signOutUser() {

@@ -92,7 +92,7 @@ export function AuditTrailModal({ bundle, onClose, onDownloadSealed }: AuditTrai
                       <span>IP: {rec.signerIp || 'Awaiting access'}</span>
                       <span aria-hidden="true">·</span>
                       <span>
-                        {rec.emailVerified ? 'Email Verified (Google OAuth)' : 'Verification Pending'}
+                        {rec.emailVerified ? 'Email Verified (OAuth)' : 'Verification Pending'}
                       </span>
                     </div>
                   </div>

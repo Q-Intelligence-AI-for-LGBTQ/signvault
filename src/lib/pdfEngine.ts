@@ -522,7 +522,7 @@ export async function sealAndFlattenPdf(params: {
     });
 
     const verifiedLabel = rec.emailVerified
-      ? 'Email Verified (Google OAuth)'
+      ? 'Email Verified (OAuth)'
       : 'Email Unverified';
     const signedTime = rec.signedAt ? rec.signedAt.toISOString() : sealedAtIso;
     const viewedTime = rec.viewedAt ? rec.viewedAt.toISOString() : signedTime;
