@@ -2,16 +2,37 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 
-const firebaseConfig = {
-  apiKey: 'AIzaSyBWV7EmnZXi-ZaNaJzsBV-QhiwtZPATPec',
-  authDomain: 'signvault-3933b.firebaseapp.com',
-  projectId: 'signvault-3933b',
-  storageBucket: 'signvault-3933b.firebasestorage.app',
-  messagingSenderId: '1019223872638',
-  appId: '1:1019223872638:web:f87a594aa051bb9b29b42f',
+const requiredFirebaseConfig = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
+
+const missingFirebaseConfig = Object.entries(requiredFirebaseConfig)
+  .filter(([, value]) => !value)
+  .map(([key]) => key);
+
+if (missingFirebaseConfig.length > 0) {
+  throw new Error(
+    `Missing Firebase configuration: ${missingFirebaseConfig.join(', ')}. ` +
+      'Set the VITE_FIREBASE_* values from your Firebase web app configuration.',
+  );
+}
+
+const firebaseConfig = {
+  ...requiredFirebaseConfig,
+  ...(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET && {
+    storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  }),
+  ...(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID && {
+    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  }),
+};
+
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
+const databaseId = import.meta.env.VITE_FIREBASE_DATABASE_ID;
+export const db = databaseId ? getFirestore(app, databaseId) : getFirestore(app);
 export const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
